@@ -1,0 +1,686 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=teal!60!black,urlcolor=blue!55!black]{hyperref}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{openproblem}[theorem]{Open Problem}
+
+\newcommand{\disc}{\operatorname{disc}}
+\newcommand{\Tr}{\operatorname{Tr}}
+\newcommand{\sgn}{\operatorname{sgn}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Breaking the One-Sided Barrier on Spencer's Discrepancy Constant:\\
+Rank-1 Coupled Symmetric Row Potentials and Certified Bounds $C_{10c} \le 2.846$}}
+
+\author{Llu\'{\i}s Eriksson\\
+\small Independent Researcher, \"Ostersund, Sweden\\
+\small \texttt{https://github.com/lluiseriksson/spencer-c10c-coupled-pde}}
+
+\date{December 10, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Let $D_n := \sup_{A \in [-1,1]^{n \times n}} \disc(A)/\sqrt{n}$, where $\disc(A) := \min_{x \in \{\pm 1\}^n} \|Ax\|_\infty$, and let $C_{10c} := \sup_{n \ge 1} D_n$ be Spencer's discrepancy constant (Problem~10c of Tao's \texttt{optimization\allowbreak problems} repository). Recent variational potential proofs by Reis--Song (Sep~2026: $C_{10c} \le 3.999112$, $\limsup D_n \le 2.999111$) and Iqbal (Dec~2026: $C_{10c} \le 2.899$, $\limsup D_n \le 2.8297$) treat the two opposing half-spaces $\langle a_i, x \rangle \le \Delta$ and $\langle -a_i, x \rangle \le \Delta$ via $2n$ additive one-sided potentials, which encounter a hard one-sided ODE barrier at $C_{\mathrm{1s}}^* \approx 2.82292$.
+
+We break this one-sided barrier by exploiting \emph{Rank-1 Collinearity Collapse}: because $\langle -a_i, v \rangle^2 = \langle a_i, v \rangle^2$, each matrix row $a_i$ consumes only a single rank-1 slot in the Capped Trace Lemma, reducing $2n$ one-sided potentials to $n$ symmetric coupled row potentials governed by a $1{+}1$D nonlinear heat PDE. Introducing a \emph{Signed-Weight Capped Trace Lemma} that automatically discharges rows whenever $H \ge 1$ without requiring spatial convexity there, and an explicit rational quadratic-denominator coupling
+\[
+H(a,b) = a + b - \frac{(37/50)\,ab}{1 + (4/25)(a^2+b^2) + (3/4)\,ab}
+\]
+composed with a sparse five-term Pad\'e-Gaussian base potential and degree-$8$ Bernstein-certified coordinate barriers, we establish four main results:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{All-$n$ Record:} $C_{10c} \le 1423/500 = 2.846$ for every $n \ge 1$ (certified peak $2.845523$ at $n = 69$, continuous tail $n \ge 121$ bounded by $2.845797$), improving Iqbal by $0.053$ and Reis--Song by $1.153$.
+\item \textbf{Surpassing the One-Sided ODE Limit:} $\limsup_{n\to\infty} D_n \le 2.7936$ (certified $2.793533 < 2.82292 = C_{\mathrm{1s}}^*$), and globally $\disc(A) \le 2.794\sqrt{n} + 1.11$ for all $n \ge 1$.
+\item \textbf{Rectangular $m \times n$ Scaling:} Certified coupled asymptotic constants for aspect ratios $\lambda = m/n \in \{1, 3/2, 2, 3, 5, 10\}$ strictly beating the one-sided potential across all $\lambda$, with proved asymptotic gain $\Delta C(\lambda) = (c\,\rho_0^{3/2}/(4\sqrt{2\gamma_{\mathrm{asym}}}) + o(1))\,(\lambda\sqrt{\ln\lambda})^{-1}$.
+\item \textbf{Exact Coordinate Barrier Ceiling:} Closed-form proof that the maximal coordinate barrier constant is $\gamma_{\max}(\rho_0) = F(\sqrt{-\ln(1-\rho_0)})^2$ (Dawson's integral), achieving global maximum $\gamma^* = F_{\max}^2 \approx 0.292729$ at $\rho_0^* \approx 0.574285$ (accompanied by numerical benchmarks for the one-sided ODE limit $C_{\mathrm{1s}}^* \approx 2.8229$ and continuum $1{+}1$D PDE limit $C_{\mathrm{PDE}} \approx 2.7782$).
+\end{enumerate}
+Every algebraic identity, Bernstein polynomial certificate, coupling bound, and bridge theorem ($28$ theorems, $1{,}836$ lines) is formally verified in standalone \texttt{Init}-only Lean~4.36.0 (\texttt{0 sorry}, \texttt{0 native\_decide}, zero Mathlib dependencies), while all transcendental interval enclosures are certified by an AST-audited, zero-float, $50$-digit outward-rounded Python verifier using exclusively the standard library.
+\end{abstract}
+
+\section{Introduction and Main Results}
+
+In 1985, Joel Spencer proved his celebrated theorem ``Six Standard Deviations Suffice''~\cite{Spencer1985}: for every integer $n \ge 1$ and every matrix $A \in [-1,1]^{n \times n}$, there exists a coloring $x \in \{\pm 1\}^n$ such that $\|Ax\|_\infty \le 6\sqrt{n}$. Formally, defining
+\[
+\disc(A) := \min_{x \in \{\pm 1\}^n} \|Ax\|_\infty, \qquad
+D_n := \sup_{A \in [-1,1]^{n \times n}} \frac{\disc(A)}{\sqrt{n}}, \qquad
+C_{10c} := \sup_{n \ge 1} D_n,
+\]
+Spencer showed $C_{10c} \le 6$ (with a non-constructive entropy argument yielding $C_{10c} \le 5.32$ for large $n$). Subsequent algorithmic breakthroughs by Bansal~\cite{Bansal2010}, Lovett--Meka~\cite{LovettMeka2015}, and Rothvoss~\cite{Rothvoss2017} produced polynomial-time constructions, yet sharp quantitative bounds on $C_{10c}$ and $\limsup_{n\to\infty} D_n$ remained open and were catalogued as Problem~10c of Terence Tao's \texttt{optimizationproblems} repository~\cite{TaoOpt}.
+
+Very recently, a major analytical breakthrough occurred through deterministic variational potential methods coupled to nonlinear heat-type differential inequalities:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Reis--Song (September 2026)~\cite{ReisSong2026}:} Using a deterministic potential-minimizer argument based on a reciprocal-$\sinh$ potential, they established $\disc(A) \le \sqrt{3n\,\operatorname{arsinh}(10m/n)} + 4$ for all $A \in [-1,1]^{m \times n}$, giving $C_{10c} \le 3.999112$ for all $n \ge 1$ and $\limsup_{n\to\infty} D_n \le \sqrt{3\operatorname{arsinh} 10} \approx 2.999111$.
+\item \textbf{Iqbal (December 2026)~\cite{Iqbal2026}:} In a contribution to \texttt{optimizationproblems} Problem~10c, Rahim Iqbal generalized the one-sided potential method of Reis--Song via four key ingredients---a degree-$8$ concave coordinate barrier with local Hessian rescaling reducing the budget to $2\gamma/(-\rho''(u)) + \rho(u) \le 1$, a zero-cancellation rational-Gaussian $1$D potential with $C^2$ cubic inverse-gluing, stopping-margin minimization on $R(x) \ge 1 + \delta$, and Karamata exact convex rounding---achieving $C_{10c} \le 2.899$ for all $n \ge 1$ and $\disc(A) \le 2.8297\sqrt{n} + 1.21$ ($\limsup_{n\to\infty} D_n \le 2.8297$).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\caption{Quantitative progression on Spencer's discrepancy constant $C_{10c}$ (Problem~10c of \texttt{optimizationproblems}). Hadamard matrices yield $\liminf_{n\to\infty} D_n \ge 1$, and small-$n$ sign-matrix certificates catalogued in~\cite{TaoOpt} give $C_{10c} \ge 1.5$.}
+\label{tab:progression}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Reference & Method & All-$n$ ($C_{10c}$) & Asymp.\ ($\limsup D_n$) \\
+\midrule
+Spencer (1985)~\cite{Spencer1985} & Partial coloring / entropy & $5.32$ ($6$) & $5.3200$ \\
+Belshaw (2013)~\cite{Belshaw2013} & Re-optimized Spencer method & $5.1990$ & $5.1990$ \\
+Pesenti--Vladu (2022/26)~\cite{PesentiVladu2022} & Regularization (v2, algorithmic) & --- & $4.1000$ \\
+Reis--Song (Sep 2026)~\cite{ReisSong2026} & Reciprocal-$\sinh$ minimizer & $3.999112$ & $2.999111$ \\
+Iqbal (Dec 2026)~\cite{Iqbal2026} & 1-sided rational-Gaussian + deg-8 & $2.8990$ & $2.8297$ \\
+1-sided ODE floor (Rem.~\ref{rem:benchmarks}) & Exact 1-sided ODE + Dawson ceiling & --- & $2.822924$ \\
+\midrule
+\textbf{This work (Thms.~\ref{thm:alln}--\ref{thm:asym})} & \textbf{Rank-1 coupled 2D PDE (certified)} & $\mathbf{2.8460}$ & $\mathbf{2.793533}$ \\
+Continuum $1{+}1$D PDE (Rem.~\ref{rem:benchmarks}) & Exact $1{+}1$D PDE numerical floor & --- & $\approx 2.7782$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We build directly on the coordinate-barrier, stopping-margin, and Karamata-rounding framework of~\cite{ReisSong2026,Iqbal2026}, and identify the exact structural bottleneck preventing any one-sided additive potential from dropping below $C_{\mathrm{1s}}^* \approx 2.822924$: treating $+\langle a_i, x\rangle$ and $-\langle a_i, x\rangle$ as $2n$ separate potentials wastes two capped-trace slots per row.
+
+\subsection{Core Conceptual Breakthrough: Rank-1 Collinearity Collapse}
+
+Why did prior potential methods stall above $2.82292$? Because every row $a_i \in [-1,1]^n$ imposes a \emph{two-sided} constraint $-\Delta \le \langle a_i, x \rangle \le \Delta$. Treating these as $2n$ separate one-sided potentials $\phi(t_{i+})$ and $\phi(t_{i-})$ forces the Capped Trace Lemma to pay two separate capacity factors $(1-\phi(t_{i+}))$ and $(1-\phi(t_{i-}))$ for the same vector $a_i$. Yet the two constraints are \emph{collinear}: $\langle -a_i, v \rangle^2 = \langle a_i, v \rangle^2$. Consequently, any symmetric coupled potential $F_i(u_i, s) = H(\phi(t_{i+}), \phi(t_{i-}))$ has a \emph{rank-1} spatial Hessian $H_{uu} a_i a_i^\top$, consuming only a single rank-1 slot in the capped trace inequality with the strictly tighter joint factor $(1 - H)$ whenever $H < 1$. Because $H(a,b) < a + b$ strictly in the positive quadrant, the coupled potential starts strictly lower at $x = 0$ ($H(\phi,\phi) < 2\phi$), immediately penetrating below the one-sided ODE floor $C_{\mathrm{1s}}^* \approx 2.82292$.
+
+Two further technical ideas make the resulting $2$D coupled PDE certifiable in closed form without losing sharpness:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{Signed-Weight Capped Trace Lemma (Lemma~\ref{lem:signed_cap}):} Replacing each Hessian weight $w_i$ by its positive part $w_i^+ = \max(w_i, 0)$ removes any requirement on $H_{uu}$ whenever $H \ge 1$. Rows with $H \ge 1$ discharge automatically from $\Psi > 0$ alone, allowing $H$ to cross $1$ freely near the corner $(x_0, x_0)$ without singular behavior.
+\item \textbf{Quadratic-Denominator Rational Coupling:} Choosing $H(a,b) = a + b - c\,ab / (1 + r(a^2+b^2) + \mu\,ab)$ with exact rational parameters $c = 37/50$, $r = 4/25 = (2/5)^2$, $\mu = 3/4$ eliminates linear $O(a^2 b + a b^2)$ attenuation near $(0,0)$ while guaranteeing $4r - c^2 = 231/2500 > 0$, $\sqrt{r} = 2/5 \in \Q$, $H_a, H_b \ge 1 - c/(2\sqrt{r}) = 3/40 > 0$, and $H(a,b) > \max(a,b)$ globally on $(0,\infty)^2$.
+\end{enumerate}
+
+\subsection{Statements of the Main Theorems}
+
+\begin{theorem}[All-$n$ World Record on Problem~10c]\label{thm:alln}
+For every integer $n \ge 1$ and every matrix $A \in [-1,1]^{n \times n}$,
+\[
+\disc(A) \le \frac{1423}{500}\sqrt{n} = 2.846\sqrt{n},
+\]
+and hence $C_{10c} \le 2.846$. Specifically, for $1 \le n \le 8$ the trivial coloring gives $D_n \le \sqrt{8} < 2.8285$; for $9 \le n \le 120$ the certified envelope peaks at $n = 69$ with $D_{69} \le 2.845523$; and for all $n \ge 121$ a continuous tail cover certifies $D_n \le 2.845797 < 2.846$.
+\end{theorem}
+
+\begin{theorem}[Asymptotic Improvement Past the One-Sided ODE Limit \& Global Linear Bound]\label{thm:asym}
+Spencer's asymptotic discrepancy constant satisfies
+\[
+\limsup_{n \to \infty} D_n \le 2.7936 \qquad (\text{certified upper bound } 2.79353328 < 2.822924 = C_{\mathrm{1s}}^*),
+\]
+surpassing the one-sided additive ODE limit by more than $0.0293$. Moreover, globally for every integer $n \ge 1$ and every $A \in [-1,1]^{n \times n}$,
+\[
+\disc(A) \le \frac{1397}{500}\sqrt{n} + \frac{111}{100} = 2.794\sqrt{n} + 1.11.
+\]
+\end{theorem}
+
+\begin{theorem}[Rectangular $m \times n$ Discrepancy]\label{thm:rect}
+Let $\lambda = m/n \ge 1$ be a fixed rational aspect ratio, and let $D_{m,n} := \sup_{A \in [-1,1]^{m \times n}} \disc(A)/\sqrt{n}$. With the coupled row potential $H(\phi,\phi)$ and coordinate barrier $\rho_{\mathrm{asym}}$,
+\[
+\limsup_{n \to \infty} D_{\lambda n, n} \le C_{\mathrm{coupled}}(\lambda) := T_H(\rho_0/\lambda)\sqrt{\frac{\rho_0}{\gamma_{\mathrm{asym}}}},
+\]
+where $T_H(y)$ solves $H(\phi(T_H), \phi(T_H)) = y$. For every $\lambda \in \{1, 3/2, 2, 3, 5, 10\}$, the certified bound $C_{\mathrm{coupled}}(\lambda)$ strictly improves upon the one-sided bound $C_{\mathrm{1s}}(\lambda)$ using the same barrier (Table~\ref{tab:rect}). Moreover, as $\lambda \to \infty$, the coupling advantage satisfies the exact asymptotic law
+\[
+\Delta C(\lambda) := C_{\mathrm{1s}}(\lambda) - C_{\mathrm{coupled}}(\lambda) = \left(\frac{c\,\rho_0^{3/2}}{4\sqrt{2\gamma_{\mathrm{asym}}}} + o(1)\right)\frac{1}{\lambda\sqrt{\ln\lambda}}.
+\]
+\end{theorem}
+
+\begin{theorem}[Exact Dawson Integral Coordinate Barrier Ceiling]\label{thm:dawson}
+Let $\rho \in C^2([-1,1])$ be any even concave function with $\rho(\pm 1) = 0$, $\rho(0) = \rho_0 \in (0,1)$, and $\rho''(u) < 0$ on $(-1,1)$ satisfying the coordinate barrier inequality
+\[
+\frac{2\gamma}{-\rho''(u)} + \rho(u) \le 1 \qquad \forall\, u \in (-1,1).
+\]
+Then necessarily
+\[
+\gamma \le \gamma_{\max}(\rho_0) := F\!\left(\sqrt{-\ln(1-\rho_0)}\right)^2,
+\qquad \text{where } F(z) := e^{-z^2}\int_0^z e^{t^2}\,dt
+\]
+is Dawson's integral. Equality is attained by the unique extremal solution solving $2\gamma/(-\rho'') + \rho = 1$, and maximizing over $\rho_0 \in (0,1)$ yields the sharp universal ceiling
+\[
+\gamma^* = \max_{\rho_0 \in (0,1)} \gamma_{\max}(\rho_0) = F(z^*)^2 \approx 0.29272885
+\qquad \text{at } \rho_0^* = 1 - e^{-(z^*)^2} \approx 0.574285,
+\]
+where $z^* \approx 0.92413887$ solves $2z^* F(z^*) = 1$.
+\end{theorem}
+
+\begin{remark}[Method-Internal Numerical Benchmarks: $C_{\mathrm{1s}}^*$ and $C_{\mathrm{PDE}}$]\label{rem:benchmarks}
+We emphasize that the one-sided barrier $C_{\mathrm{1s}}^* \approx 2.822924$ and the continuum $1{+}1$D PDE benchmark $C_{\mathrm{PDE}} \approx 2.7782$ are \emph{numerical} limits internal to this variational potential framework, not lower bounds on Spencer's constant $C_{10c}$ itself. Specifically, shooting the exact one-sided ODE $\phi''(1-\phi) = -x\phi' - 2\phi$ for its critical amplitude $A^* \approx 1.152093$ and pairing with the exact Dawson ceiling $\gamma_{\max}(\rho_0)$ yields $C_{\mathrm{1s}}^* \approx 2.822924$ at $\rho_0 \approx 0.3259$; solving the exact $1{+}1$D coupled PDE $(1/T^2) H_{uu}(1-H) = T H_T - 2H$ numerically on refined grids yields $C_{\mathrm{PDE}} \approx 2.7782$. Thus our certified closed-form bound $2.793533$ penetrates $0.0294$ below the one-sided additive ODE ceiling and lies within $0.0153$ of the numerical $1{+}1$D PDE continuum limit.
+\end{remark}
+
+\subsection{Verification Architecture and Trust Boundary}
+
+To make our verification boundary completely transparent, every proof obligation is cleanly partitioned into two independent machine-checked layers:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Layer 1 (Formal Proof in Standalone Lean~4.36.0):} The file \texttt{C10c\allowbreak Coupled\allowbreak Spencer.lean} (in \texttt{lean/}, $1{,}836$ lines, \texttt{Init}-only, zero Mathlib imports) formally verifies $28$ core theorems under \texttt{lean} \texttt{-DwarningAsError=true} using only standard Lean~4 axioms (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}), with zero \texttt{sorryAx} and zero \texttt{Lean.ofReduceBool} (the \texttt{native\_\allowbreak decide} tactic is never used). This layer proves: (i)~both degree-$8$ coordinate barrier polynomials $\rho_{\mathrm{asym}}$ and $\rho_{\mathrm{all}}$ via pure-kernel \texttt{List Int} Bernstein reflection; (ii)~all six global algebraic properties of $H(a,b)$ ($Q > 0$, $H > \max(a,b)$, $H \ge 1$ auto-discharge, stopping margin extraction, $H_a \ge 3/40$, and the exact Euler identity \eqref{eq:euler}); (iii)~the Signed-Weight Capped Trace Lemma, minimizer boundary contradiction, collinearity collapse, $s$-monotonicity, cleared zero-cancellation 1D/2D PDE identities, cubic gluing positivity, far-tail quadratic algebra, Karamata two-point convex push, and the $n \le 8$ and $n \le 400$ global bridges.
+\item \textbf{Layer 2 (Zero-Float 50-Digit Outward-Rounded Interval Verifier):} The verifier \texttt{verify\_\allowbreak c10c\_\allowbreak coupled.py} (in \texttt{src/}) uses exclusively Python's standard library (\texttt{decimal}, \texttt{fractions}, \texttt{math}, \texttt{json}) with an AST-verified ban on floating-point literals and \texttt{float()} calls. Using $50$-digit outward-rounded interval arithmetic (\texttt{ROUND\_\allowbreak FLOOR} and \texttt{ROUND\_\allowbreak CEILING}), it certifies the transcendental exponential bounds, the $1$D cover ($4{,}525$ cells plus analytic tail $x \ge 6$), all three $2$D regions (Region~I: $43$ cells plus analytic; Region~II: analytic plus $8$ local upward parabolas; Region~III: $68{,}779$ cells), and all numerical inversions in Theorems~\ref{thm:alln}--\ref{thm:rect}, audited by $14$ adversarial \texttt{pytest} controls.
+\end{itemize}
+We do not claim that the transcendental interval branch-and-bound cover itself is replayed inside the Lean kernel; rather, Lean certifies the entire algebraic, structural, and polynomial backbone, while the zero-float $50$-digit verifier certifies the transcendental enclosures.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig1_pde_and_barriers.png}
+\caption{(a)~Exact Dawson integral coordinate barrier ceiling $\gamma_{\max}(\rho_0) = F(\sqrt{-\ln(1-\rho_0)})^2$ (Theorem~\ref{thm:dawson}) together with our two Bernstein-certified degree-$8$ polynomial barriers $\rho_{\mathrm{asym}}$ ($99.84\%$ of optimum) and $\rho_{\mathrm{all}}$ ($99.77\%$ of optimum). (b)~Breaking the fundamental one-sided ODE asymptotic floor $C_{\mathrm{1s}}^* \approx 2.82292$: our certified rational-coupled bound $2.79353$ (Theorem~\ref{thm:asym}) enters deeply into the coupled PDE zone bounded below by the continuum $1{+}1$D PDE limit $C_{\mathrm{PDE}} \approx 2.7782$.}
+\label{fig:barriers}
+\end{figure}
+
+\section{Rank-1 Collinearity Collapse and the Signed-Weight Capped Trace Method}\label{sec:framework}
+
+We now present a complete, self-contained proof of the deterministic variational minimizer reduction from discrepancy to the coupled $2$D potential PDE.
+
+\begin{lemma}[Signed-Weight Scalar Capped-Trace Inequality]\label{lem:signed_cap}
+Let $H \ge 0$, $\Psi > 0$, $\theta > 0$, and $w \in \R$ satisfy the conditional PDE inequality
+\begin{equation}\label{eq:cond_pde}
+H < 1 \implies w(1 - H) \le \Psi.
+\end{equation}
+Let $w^+ := \max(w, 0) \ge 0$. Then
+\begin{equation}\label{eq:signed_cap}
+\min(\theta, w^+) \le \Psi + \theta H.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+We consider three exhaustive cases (formalized constructively in Lean as \texttt{scalar\_\allowbreak capped\_\allowbreak trace\_\allowbreak signed}):
+\begin{enumerate}[leftmargin=1.8em,itemsep=1pt]
+\item If $H \ge 1$, then $\min(\theta, w^+) \le \theta \le \theta H < \Psi + \theta H$ regardless of the sign or magnitude of $w$.
+\item If $H < 1$ and $w \le 0$, then $w^+ = 0$, so $\min(\theta, w^+) = 0 < \Psi + \theta H$.
+\item If $H < 1$ and $w > 0$, then $w^+ = w$ and \eqref{eq:cond_pde} gives $w(1-H) \le \Psi$. If $\theta \le w$, then $\theta(1-H) \le w(1-H) \le \Psi$, so $\min(\theta, w) = \theta = \theta(1-H) + \theta H \le \Psi + \theta H$. If $w < \theta$, then $wH < \theta H$, so $\min(\theta, w) = w = w(1-H) + wH \le \Psi + \theta H$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\begin{remark}
+Lemma~\ref{lem:signed_cap} is the key mechanism enabling global non-convexity of $H$ inside the corner $H \ge 1$: because $w^+$ is bounded above by $\theta$ in $\min(\theta, w^+)$, any row with $H_i \ge 1$ automatically satisfies $\min(\theta, w_i^+) \le \theta \le \theta H_i < \Psi_i + \theta H_i$ with zero condition on $H_{uu}$.
+\end{remark}
+
+\begin{lemma}[Matrix Capped Trace Lemma]\label{lem:mat_cap}
+Let $W \subset \R^k$ be a nonzero linear subspace of dimension $d = \dim W \ge 1$, let $u_1, \dots, u_m \in W$ satisfy $\|u_i\|_2^2 \le L$ for some $L > 0$, and let $w_1, \dots, w_m \in \R$ satisfy
+\[
+\sum_{i=1}^m w_i \langle u_i, v \rangle^2 \ge \alpha \|v\|_2^2 \qquad \forall\, v \in W
+\]
+for some $\alpha > 0$. Setting $\theta := \alpha / L > 0$ and $w_i^+ := \max(w_i, 0)$, we have
+\[
+d\,\theta \le \sum_{i=1}^m \min(\theta, w_i^+).
+\]
+\end{lemma}
+
+\begin{proof}
+Because $w_i^+ \ge w_i$, the positive semidefinite operator $M := \sum_{i=1}^m w_i^+ u_i u_i^\top$ on $W$ satisfies $M \succeq \alpha I_W$ in Loewner order, hence $M$ is invertible on $W$ with $0 \prec M^{-1} \preceq \alpha^{-1} I_W$. For each $i$, define $t_i := \langle u_i, M^{-1} u_i \rangle \ge 0$. Then:
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item $\sum_{i=1}^m w_i^+ t_i = \Tr_W\!\bigl(M^{-1} \sum_{i=1}^m w_i^+ u_i u_i^\top\bigr) = \Tr_W(I_W) = d$;
+\item since $w_i^+ u_i u_i^\top \preceq M$, we have $w_i^+ t_i = \langle \sqrt{w_i^+} u_i, M^{-1}(\sqrt{w_i^+} u_i)\rangle \le 1$;
+\item since $M^{-1} \preceq \alpha^{-1} I_W$ and $\|u_i\|_2^2 \le L$, we have $w_i^+ t_i \le w_i^+ L / \alpha = w_i^+ / \theta$.
+\end{itemize}
+Multiplying $w_i^+ t_i \le \min(1, w_i^+/\theta)$ by $\theta$ and summing over $i = 1, \dots, m$ yields $d\,\theta = \theta \sum_{i=1}^m w_i^+ t_i \le \sum_{i=1}^m \min(\theta, w_i^+)$.
+\end{proof}
+
+Now let $\phi \in C^2((0,\infty))$ be a strictly decreasing positive potential with $\lim_{t\to 0^+} \phi(t) = +\infty$, let $H \in C^2((0,\infty)^2)$ be a symmetric coupling function satisfying $H(a,b) > \max(a,b) > 0$, and let $\rho \in C^2([-1,1])$ be an even concave coordinate barrier with $\rho(\pm 1) = 0$, $\rho(0) = \rho_0 \in (0,1)$, $\rho''(u) < 0$ on $[-1,1]$, and
+\begin{equation}\label{eq:coord_barrier}
+\frac{2\gamma}{-\rho''(u)} + \rho(u) \le 1 \qquad \forall\, u \in [-1,1]
+\end{equation}
+for a constant $\gamma > 0$. For a matrix $A \in [-1,1]^{m \times n}$ with rows $a_1, \dots, a_m$, a threshold $\Delta > 0$, and a remaining budget $s > 0$, define the scale $\sigma(s) := \sqrt{s/\gamma}$, the scaled margins
+\[
+t_{i\pm}(x,s) := \frac{\Delta \pm \langle a_i, x \rangle}{\sigma(s)},
+\]
+and the symmetric coupled row potential
+\[
+H_i(x, s) := H\bigl(\phi(t_{i+}(x,s)),\, \phi(t_{i-}(x,s))\bigr).
+\]
+Writing $a = \phi(t_+)$, $b = \phi(t_-)$, and suppressing arguments, the exact scaled spatial second derivative and scale-weighted time derivative of $H$ are
+\begin{align}
+H_{uu}^{\mathrm{sc}}(t_+, t_-) &:= H_a \phi''(t_+) + H_b \phi''(t_-) + H_{aa}\phi'(t_+)^2 + H_{bb}\phi'(t_-)^2 - 2 H_{ab}\phi'(t_+)\phi'(t_-), \label{eq:Huu_sc}\\
+\Psi(t_+, t_-) &:= -t_+ H_a \phi'(t_+) - t_- H_b \phi'(t_-) - 2 H(a,b). \label{eq:Psi_def}
+\end{align}
+Note the minus sign on the cross term $-2H_{ab}\phi'(t_+)\phi'(t_-)$: because $\partial_u t_+ = +1/\sigma$ and $\partial_u t_- = -1/\sigma$, the two opposing margins move in opposite directions, while $\langle -a_i, v \rangle^2 = \langle a_i, v \rangle^2$ collapses the spatial Hessian of $H_i$ with respect to $x$ to a \emph{single rank-1 matrix}:
+\begin{equation}\label{eq:rank1_hessian}
+\nabla_x^2 H_i(x, s) = \frac{1}{\sigma(s)^2} H_{uu}^{\mathrm{sc}}(t_{i+}, t_{i-})\, a_i a_i^\top = \frac{\gamma}{s} H_{uu}^{\mathrm{sc}}(t_{i+}, t_{i-})\, a_i a_i^\top.
+\end{equation}
+Similarly, since $\partial_s t_{i\pm} = -t_{i\pm}/(2s)$ (formalized in Lean as \texttt{potential\_s\_derivative\_identity}),
+\begin{equation}\label{eq:s_deriv}
+\frac{\partial}{\partial s}\!\left(\frac{H_i(x,s)}{s}\right) = \frac{\Psi(t_{i+}, t_{i-})}{2s^2}.
+\end{equation}
+
+\begin{proposition}[Variational Minimizer Existence and Stopping Margin]\label{prop:minimizer}
+Suppose that for all $(t_+, t_-) \in (0,\infty)^2$, writing $H := H(\phi(t_+), \phi(t_-))$,
+\begin{equation}\label{eq:global_2d_pde}
+\Psi(t_+, t_-) > 0, \qquad\text{and}\qquad H < 1 \implies H_{uu}^{\mathrm{sc}}(t_+, t_-)(1 - H) \le \Psi(t_+, t_-).
+\end{equation}
+Fix $\delta > 0$ such that $s_0 := n\rho_0 - 1 > \delta$, and choose $\Delta > 0$ such that
+\begin{equation}\label{eq:init_cond}
+m \, H\!\left(\phi\!\left(\frac{\Delta}{\sqrt{s_0/\gamma}}\right),\, \phi\!\left(\frac{\Delta}{\sqrt{s_0/\gamma}}\right)\right) < s_0.
+\end{equation}
+Then there exists $x^* \in [-1,1]^n$ satisfying both
+\[
+\sum_{j=1}^n \rho(x_j^*) = 1 + \delta \qquad \text{and} \qquad |\langle a_i, x^* \rangle| < \Delta - x_\delta \sqrt{\frac{\delta}{\gamma}} \quad \forall\, i \in \{1,\dots,m\},
+\]
+where $x_\delta > 0$ is any number satisfying $\phi(x_\delta) \ge \delta$.
+\end{proposition}
+
+\begin{proof}
+Define $s(x) := \sum_{j=1}^n \rho(x_j) - 1$ and the compact set $K := \{x \in [-1,1]^n : s(x) \ge \delta\}$, which contains $0$ since $s(0) = s_0 > \delta$. On $K_\Delta := \{x \in K : \|Ax\|_\infty < \Delta\}$, define the continuous objective
+\[
+\Phi(x) := \frac{1}{s(x)} \sum_{i=1}^m H_i(x, s(x)).
+\]
+By \eqref{eq:init_cond}, $\Phi(0) < 1$. Whenever a sequence $x^{(k)} \in K_\Delta$ approaches the boundary $\|Ax\|_\infty = \Delta$, at least one scaled margin $t_{i\pm}$ tends to $0^+$, so $\phi(t_{i\pm}) \to +\infty$ and hence $\Phi(x^{(k)}) \to +\infty$ because $H(a,b) > \max(a,b)$ and $s(x) \le n\rho_0 - 1$. Therefore $\Phi$ attains its global minimum on $K_\Delta$ at some point $x^* \in K_\Delta$ with $\Phi(x^*) \le \Phi(0) < 1$, meaning $\sum_{i=1}^m H_i(x^*, s^*) < s^*$ where $s^* := s(x^*) \ge \delta$.
+
+We claim that $s^* = \delta$. Suppose for contradiction that $s^* > \delta$. Let $J := \{j \in [n] : |x_j^*| < 1\}$ be the set of unfrozen coordinates. Since $\rho(\pm 1) = 0$ and $\rho(u) \le \rho_0 < 1$, we have $|J|\rho_0 \ge \sum_{j \in J} \rho(x_j^*) = s^* + 1 > 1$, forcing $|J| \ge 2$. Restricting $\Phi$ to the open neighborhood of $x^*$ in the face $\R^J \times \{\pm 1\}^{[n]\setminus J}$, $x^*$ is an interior local minimizer of a $C^2$ function. Consider the tangent hyperplane
+\[
+W := \bigl\{v \in \R^J : \langle \nabla_J s(x^*), v \rangle = 0\bigr\},
+\]
+which has dimension $d := \dim W \ge |J| - 1 \ge 1$. For every $v \in W$, the first directional derivative $D_v s(x^*)$ vanishes, so all terms involving $D_v s$ drop out of $D_v^2 \Phi(x^*)$. By \eqref{eq:rank1_hessian}, \eqref{eq:s_deriv}, and second-order optimality $D_v^2 \Phi(x^*) \ge 0$,
+\[
+0 \le D_v^2 \Phi(x^*) = \frac{\gamma}{(s^*)^2}\sum_{i=1}^m H_{uu}^{\mathrm{sc}}(t_{i+}, t_{i-}) \langle a_i, v \rangle^2 + \frac{\sum_{i=1}^m \Psi_i}{2(s^*)^2} \sum_{j \in J} \rho''(x_j^*) v_j^2 \qquad \forall\, v \in W.
+\]
+Multiplying by $2(s^*)^2 > 0$ and rearranging gives
+\[
+\sum_{i=1}^m H_{uu}^{\mathrm{sc}}(t_{i+}, t_{i-})\, 2\gamma \langle a_i, v \rangle^2 \ge \left(\sum_{i=1}^m \Psi_i\right) \sum_{j \in J} \bigl(-\rho''(x_j^*)\bigr) v_j^2 \qquad \forall\, v \in W.
+\]
+Setting $D := \operatorname{diag}(-\rho''(x_j^*))_{j \in J} \succ 0$, $\tilde{v} := D^{1/2} v \in \widetilde{W} := D^{1/2} W$ ($\dim \widetilde{W} = d$), and $\hat{a}_{i,j} := \sqrt{2\gamma/(-\rho''(x_j^*))}\, a_{i,j}$ for $j \in J$, we obtain for every $\tilde{v} \in \widetilde{W}$:
+\[
+\sum_{i=1}^m w_i \langle u_i, \tilde{v} \rangle^2 \ge \alpha \|\tilde{v}\|_2^2, \qquad w_i := H_{uu}^{\mathrm{sc}}(t_{i+}, t_{i-}), \quad u_i := P_{\widetilde{W}}\hat{a}_i, \quad \alpha := \sum_{i=1}^m \Psi_i > 0.
+\]
+Since $a_{i,j}^2 \le 1$, the coordinate barrier inequality \eqref{eq:coord_barrier} bounds every norm uniformly:
+\[
+0 < \|u_i\|_2^2 \le \|\hat{a}_i\|_2^2 \le \sum_{j \in J} \frac{2\gamma}{-\rho''(x_j^*)} \le \sum_{j \in J} \bigl(1 - \rho(x_j^*)\bigr) = |J| - (s^* + 1) \le d - s^*.
+\]
+In particular, $L := d - s^* > 0$. Setting $\theta := \alpha / (d - s^*) > 0$ so that $\alpha + \theta s^* = d\,\theta$, Lemma~\ref{lem:mat_cap} and Lemma~\ref{lem:signed_cap} (applied to each row via \eqref{eq:global_2d_pde}) yield
+\[
+d\,\theta \le \sum_{i=1}^m \min(\theta, w_i^+) \le \sum_{i=1}^m \bigl(\Psi_i + \theta H_i\bigr) = \alpha + \theta \sum_{i=1}^m H_i < \alpha + \theta s^* = d\,\theta,
+\]
+a contradiction (formalized in Lean as \texttt{minimizer\_boundary\_contradiction}).
+
+Hence $s^* = \delta$, so $\sum_{j=1}^n \rho(x_j^*) = 1 + \delta$. Finally, $\Phi(x^*) < 1$ implies $\sum_{i=1}^m H_i(x^*, \delta) < \delta$; since $H_i > \max(\phi(t_{i+}), \phi(t_{i-})) > 0$, every row satisfies $\phi(t_{i\pm}) < \delta \le \phi(x_\delta)$. Strict monotonicity of $\phi$ forces $t_{i\pm} > x_\delta$, i.e., $|\langle a_i, x^* \rangle| < \Delta - x_\delta\sqrt{\delta/\gamma}$.
+\end{proof}
+
+\begin{lemma}[Karamata Convex Rounding Bound]\label{lem:karamata}
+Let $\rho \in C^2([-1,1])$ be even with $\rho(0) = \rho_0 \in (0,1)$, $\rho(\pm 1) = 0$, and $\rho''(u) < 0$ on $[-1,1]$. If $x^* \in [-1,1]^n$ satisfies $\sum_{j=1}^n \rho(x_j^*) = R > 0$, then rounding $y_j := \sgn(x_j^*) \in \{\pm 1\}$ (with $\sgn(0) = 1$) satisfies for every $A \in [-1,1]^{m \times n}$:
+\[
+\|A(y - x^*)\|_\infty \le \sum_{j=1}^n (1 - |x_j^*|) \le B(\rho, R) := (k + 1) - \rho^{-1}(R - k\rho_0),
+\]
+where $k := \lfloor R/\rho_0 \rfloor$ and $\rho^{-1} : [0, \rho_0] \to [0,1]$ is the inverse of $\rho|_{[0,1]}$.
+\end{lemma}
+
+\begin{proof}
+Because $\rho'(0) = 0$ and $\rho''(u) < 0$ on $[0,1]$, $\rho'(u) < 0$ on $(0,1]$, so $\rho|_{[0,1]}$ is strictly decreasing with inverse $u(r) := \rho^{-1}(r)$ satisfying $u'(r) = 1/\rho'(u) < 0$ and $u''(r) = -\rho''(u)/(\rho'(u))^3 < 0$. Hence $g(r) := 1 - u(r)$ is strictly convex on $[0,\rho_0]$ with $g(0) = 0$ and $g(\rho_0) = 1$. Setting $r_j := \rho(|x_j^*|) \in [0,\rho_0]$, we have $\sum_{j=1}^n r_j = R$. By convexity (two-point pushing, formalized in Lean as \texttt{karamata\_two\_point\_push}), moving any pair $0 < r_a \le r_b < \rho_0$ outward to $(r_a - \epsilon, r_b + \epsilon)$ strictly increases $g(r_a) + g(r_b)$. Thus $\sum_{j=1}^n g(r_j)$ is maximized when $k = \lfloor R/\rho_0 \rfloor$ entries equal $\rho_0$, one entry equals $R - k\rho_0$, and the rest equal $0$, yielding $k \cdot 1 + (1 - \rho^{-1}(R - k\rho_0)) = B(\rho, R)$. Finally, $|(A(y-x^*))_i| \le \sum_{j=1}^n |a_{i,j}|(1 - |x_j^*|) \le \sum_{j=1}^n (1 - |x_j^*|) \le B(\rho, R)$.
+\end{proof}
+
+Combining Proposition~\ref{prop:minimizer} and Lemma~\ref{lem:karamata} yields the master deterministic discrepancy bound: for any $n$ with $n\rho_0 - 1 > \delta$,
+\begin{equation}\label{eq:master_disc}
+\disc(A) \le \Delta + \Bigl(B(\rho, 1 + \delta) - x_\delta\sqrt{\delta/\gamma}\Bigr),
+\end{equation}
+whenever $m\, H(\phi(T), \phi(T)) < s_0 = n\rho_0 - 1$ with $\Delta = T\sqrt{s_0/\gamma}$.
+
+\section{Exact Algebraic Construction of the Coupled Potential and Barriers}\label{sec:construction}
+
+Every constant in our construction is an explicit rational number.
+
+\subsection{The Quadratic-Denominator Rational Coupling \texorpdfstring{$H(a,b)$}{H(a,b)}}
+
+Define for $(a,b) \in (0,\infty)^2$ with exact rational parameters $c = 37/50$, $r = 4/25 = (2/5)^2$, $\mu = 3/4$ (denoted \texttt{m} in the code):
+\begin{equation}\label{eq:H_def}
+H(a,b) := a + b - \frac{c\,ab}{Q(a,b)}, \qquad Q(a,b) := 1 + r(a^2 + b^2) + \mu\,ab.
+\end{equation}
+Because $r = (2/5)^2$ is a rational square, all global invariants of $H$ are purely rational (no square roots required in Lean~4):
+
+\begin{proposition}[Global Algebraic Properties of $H$, Formalized in Lean~4]\label{prop:H_props}
+For all $a > 0$ and $b > 0$:
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{Denominator Positivity:} $Q(a,b) > 1 > 0$.
+\item \textbf{Strict Max Dominance:} Since $4r - c^2 = 231/2500 > 0$, completing the square yields
+\[
+H(a,b) - a = \frac{b\bigl(Q(a,b) - c\,a\bigr)}{Q(a,b)}
+= \frac{b\Bigl(r\bigl(a - \frac{c}{2r}\bigr)^2 + \frac{4r - c^2}{4r} + r b^2 + \mu\,ab\Bigr)}{Q(a,b)} > 0,
+\]
+and by symmetry $H(a,b) > \max(a,b)$.
+\item \textbf{Automatic $H \ge 1$ Discharge:} Whenever $a \ge 1$ or $b \ge 1$, $H(a,b) > 1$.
+\item \textbf{Global Uniform Monotonicity:} Since $4r - c^2 = 231/2500 > 0$ and $\sqrt{r} = 2/5$,
+\[
+H_a(a,b) = 1 - \frac{c\,b\bigl(1 + r(b^2 - a^2)\bigr)}{Q(a,b)^2} \ge 1 - \frac{c}{2\sqrt{r}} = \frac{3}{40} > 0,
+\]
+and symmetrically $H_b(a,b) \ge 3/40 > 0$.
+\item \textbf{Exact Euler Identity:}
+\begin{equation}\label{eq:euler}
+E_2(a,b) := 2\bigl(a H_a + b H_b - H\bigr) = -\frac{2c\,ab\bigl(1 - r(a^2+b^2) - \mu\,ab\bigr)}{Q(a,b)^2}.
+\end{equation}
+In particular, whenever $r(a^2+b^2) + \mu\,ab \ge 1$ (e.g., $a \ge 5/2$ since $r(5/2)^2 = 1$, or $a,b \ge 1$ since $2r+\mu = 107/100 > 1$), we have $E_2(a,b) \ge 0$ identically!
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+Items (1)--(3) follow immediately from $Q > 1$, the completed-square identity $1 - c a + r a^2 = r(a - c/(2r))^2 + (4r-c^2)/(4r) \ge 231/1600 > 0$, and $H(a,b) > \max(a,b) \ge 1$ whenever $a \ge 1$ or $b \ge 1$. For (4), write $N_a := b(1 + r(b^2 - a^2))$; since $r b^2 - r a^2 \le r b^2$, we have $N_a \le b(1 + rb^2) \le b\, Q$. Moreover, by AM--GM, $(2\sqrt{r}\, b - 1)^2 \ge 0$ gives $2\sqrt{r}\,b \le 1 + rb^2 \le Q$, hence $b/Q \le 1/(2\sqrt{r}) = 5/4$ and $H_a \ge 1 - c(b/Q) \ge 1 - 37/40 = 3/40$. For (5), direct differentiation of $a H_a + b H_b - H$ yields $c\,ab\bigl[Q - (1 + r(b^2-a^2)) - (1 + r(a^2-b^2))\bigr]/Q^2 = -c\,ab(1 - r(a^2+b^2) - \mu\,ab)/Q^2$. Every item is verified symbolically over an abstract ordered field in \texttt{C10cCoupledSpencer.lean}.
+\end{proof}
+
+\subsection{The Sparse Five-Term Pad\'e-Gaussian 1D Potential \texorpdfstring{$\phi(x)$}{phi(x)} and \texorpdfstring{$C^2$}{C2} Cubic Gluing}
+
+On $[x_0, \infty)$, let $w(x) := A x e^{-x^2/2}$ with $A = 91/80 = 1.1375$, and define the sparse five-term denominator polynomial with exponent tuple $(1,2,4,9,16)$:
+\[
+D(w) := 1 - \frac{12}{25}w - \frac{9}{50}w^2 - \frac{133}{500}w^4 - \frac{63}{50}w^9 - \frac{7753}{500}w^{16},
+\qquad \phi_+(x) := \frac{w(x)}{D(w(x))}.
+\]
+The sparse exponents $(1,2,4,9,16)$ match the asymptotic expansion of the exact $1$D ODE solution $\phi''(1-\phi) = -x\phi' - 2\phi$ near $w = 0$ (since $d_1 = 12/25 = 0.48 < 1/2$ preserves a positive $O(w^2)$ leading margin $1 - 2d_1 = 1/25 = 0.04$) while maintaining strict $1$D PDE slack all the way down to the unique root $x_0 \in [1.399109005687123022482, 1.399109005687123022483]$ where $\phi_+(x_0) = 1$.
+
+To obtain a globally $C^2((0,\infty))$ potential that blows up as $x \to 0^+$, we define on $(0, x_0]$ with $t := x_0/x - 1 \ge 0$ and free cubic parameter $c_3 = 50$:
+\begin{equation}\label{eq:gluing}
+\phi_-(x) := 1 + c_1 t + c_2 t^2 + c_3 t^3, \qquad
+c_1 := -x_0 \phi_+'(x_0), \qquad c_2 := \frac{1}{2} x_0^2 \phi_+''(x_0) - c_1.
+\end{equation}
+Direct differentiation confirms $\phi_-(x_0) = 1 = \phi_+(x_0)$, $\phi_-'(x_0) = -c_1/x_0 = \phi_+'(x_0)$, and $\phi_-''(x_0) = 2(c_1+c_2)/x_0^2 = \phi_+''(x_0)$, so $\phi \in C^2((0,\infty))$. Moreover, on $(0, x_0]$:
+\[
+\psi_-(x) := -x \phi_-'(x) - 2\phi_-(x) = (c_1 - 2) + (2c_2 - c_1) t + 3 c_3 t^2 + c_3 t^3.
+\]
+With $c_1 \in [2.1252209, 2.1252210]$ and $c_2 \in [-0.0522169, -0.0522168]$, choosing $c_3 = 50$ makes the quadratic discriminant $(2c_2 - c_1)^2 - 12(c_1-2)c_3 \approx -70.16 < 0$, certifying $\psi_-(x) \ge 0.116935 > 0.115$ and $\phi_-'(x) < 0$, $\phi_-''(x) > 0$ for all $x \in (0, x_0]$ (formalized as \texttt{cubic\_gluing\_psi\_pos}).
+
+\subsection{Degree-\texorpdfstring{$8$}{8} Bernstein-Certified Coordinate Barriers}
+
+We use two even degree-$8$ coordinate barrier polynomials $\rho(u) = (1 - y)\sum_{k=0}^3 b_k y^k$ ($y = u^2 \in [0,1]$) with $\delta = 11/40 = 0.275$:
+\begin{itemize}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Asymptotic barrier $\rho_{\mathrm{asym}}$:} coefficients $b = (71/200,\, -61/2000,\, 37/5000,\, -1/625)$, budget $\gamma_{\mathrm{asym}} = 124147/500000 = 0.248294$ ($99.84\%$ of the Dawson optimum at $\rho_0 = 0.355$).
+\item \textbf{All-$n$ barrier $\rho_{\mathrm{all}}$:} coefficients $b = (93/200,\, -38/625,\, 11/500,\, -3/500)$, budget $\gamma_{\mathrm{all}} = 140497/500000 = 0.280994$ ($99.77\%$ of the Dawson optimum at $\rho_0 = 0.465$).
+\end{itemize}
+Because $\rho(u) \ge 0$, $-\rho''(u) > 0$, and $(1 - \rho(u))(-\rho''(u)) - 2\gamma > 0$ are polynomials in $y = u^2 \in [0,1]$, each is certified globally on $[-1,1]$ by expanding in the Bernstein basis $\binom{d}{j} y^j (1-y)^{d-j}$ with strictly positive rational coefficients: degree $(3,3,7)$ for $\rho_{\mathrm{asym}}$ (minimum scaled integer weight $+600$) and degree $(3,3,23)$ for $\rho_{\mathrm{all}}$ (minimum scaled integer weight $+150$). All eight Bernstein identities are verified by pure kernel \texttt{rfl} in Lean~4.36.0.
+
+\section{Zero-Cancellation Decomposition and Global 2D PDE Certification}\label{sec:cert}
+
+To prove \eqref{eq:global_2d_pde} over the entire open quadrant $(t_+, t_-) \in (0,\infty)^2$ with zero gaps and zero exponential wrapping in outward-rounded interval arithmetic, we exploit two exact algebraic factorizations (both formalized in Lean~4).
+
+\subsection{Zero-Cancellation 1D and 2D Identities}
+
+Let $N_1(w) := D(w) - w D'(w)$ and $N_2(w) := -w D(w) D''(w) - 2 D'(w) N_1(w)$. Then for $x \ge x_0$:
+\[
+-\frac{\phi_+'(x)}{\phi_+(x)} = \frac{N_1(w)}{D(w)}\frac{x^2 - 1}{x}, \qquad
+\frac{\psi_+(x)}{\phi_+(x)} = \frac{N_1(w)(x^2-1) - 2D(w)}{D(w)},
+\]
+and the $1$D PDE residual $\varepsilon_{1\mathrm{D}}(x) := \psi_+(x) - \phi_+''(x)(1 - \phi_+(x))$ factors cleanly with \emph{exact cancellation of the $O(w)$ leading term} (\texttt{phi\_zero\_cancellation\_cleared}):
+\begin{equation}\label{eq:P1D}
+\varepsilon_{1\mathrm{D}}(x) = \frac{w(x)^2}{x^2 D(w(x))^4}\, P_{1\mathrm{D}}(x, w(x)),
+\end{equation}
+where $P_{1\mathrm{D}}(x,w) := x^2 D\bigl[N_1(x^2-3) - 2 D D'\bigr] - (D - w) N_2 (x^2 - 1)^2$. Splitting $P_{1\mathrm{D}}$ in powers of $x^2$ gives $P_{1\mathrm{D}} = K_4(w) x^4 + K_2(w) x^2 + K_0(w)$ with $K_4(0) = 1 - 2d_1 = 1/25 > 0$, certifying $\varepsilon_{1\mathrm{D}}(x) > 0$ analytically for all $x \ge 6$ ($P_{1\mathrm{D}} \ge 46.5597$) and via $4{,}525$ interval cells on $[x_0, 6]$ ($\min P_{1\mathrm{D}} \ge 6.1016 \times 10^{-7}$).
+
+For the $2$D coupled PDE residual $R_{2\mathrm{D}}(t_+, t_-) := \Psi(t_+, t_-) - H_{uu}^{\mathrm{sc}}(t_+, t_-)(1 - H)$, using $\Psi = H_a \psi(t_+) + H_b \psi(t_-) + E_2(a,b)$ and substituting $\psi(t_+) - \phi''(t_+)(1 - H) = \varepsilon_{1\mathrm{D}}(t_+) + \phi''(t_+)(H - a)$ yields the exact zero-cancellation identity (\texttt{coupled\_2d\_zero\_cancellation}):
+\begin{equation}\label{eq:R2D_exact}
+R_{2\mathrm{D}} = H_a\bigl(\varepsilon_{1\mathrm{D}}(t_+) + \phi''(t_+)(H - a)\bigr)
++ H_b\bigl(\varepsilon_{1\mathrm{D}}(t_-) + \phi''(t_-)(H - b)\bigr)
++ E_2(a,b) - C_{\mathrm{cross}}(1 - H),
+\end{equation}
+where $C_{\mathrm{cross}} := H_{aa}\phi'(t_+)^2 + H_{bb}\phi'(t_-)^2 - 2H_{ab}\phi'(t_+)\phi'(t_-)$. Critically, every single term in \eqref{eq:R2D_exact} divides cleanly by $a \cdot b = \phi(t_+)\phi(t_-)$ in closed form (since $(H-a)/b = (r(a - c/(2r))^2 + (4r-c^2)/(4r) + r b^2 + \mu\,ab)/Q$, $H_{aa}/b$ is polynomial over $Q^3$, and $E_2/(ab)$ is rational in $a,b$), completely eliminating exponential interval wrapping!
+
+\subsection{Exhaustive 3-Region Partition of \texorpdfstring{$(0,\infty)^2$}{(0, infinity)\^{}2}}
+
+By symmetry $t_+ \leftrightarrow t_-$, we assume $0 < t_+ \le t_- < \infty$ (equivalently $a \ge b > 0$) and partition the upper wedge into three exhaustive regions:
+
+\begin{itemize}[leftmargin=1.6em,itemsep=3pt]
+\item \textbf{Region~I ($0 < t_+ \le x_0$, so $a \ge 1$):} By Proposition~\ref{prop:H_props}(3), $H(a,b) > 1$ everywhere in Region~I, so by Lemma~\ref{lem:signed_cap} it suffices to verify $\Psi(t_+, t_-) > 0$. From Section~3.2, the cubic gluing satisfies the \emph{absolute} lower bound $\psi_-(t) \ge 0.116935 > 23/200 = 0.115$ for all $t \in (0, x_0]$. First, whenever $b \ge 1$ (so $t_- \le x_0$) or $a \ge 5/2$, Proposition~\ref{prop:H_props}(5) guarantees $E_2(a,b) \ge 0$ (via $2r+\mu = 107/100 > 1$ or $r(5/2)^2 = 1$), and since $H_a, H_b \ge 3/40 > 0$ and $\psi > 0$ everywhere on $(0,\infty)$, we obtain $\Psi = H_a\psi(t_+) + H_b\psi(t_-) + E_2(a,b) > 0$ analytically. Second, on the remaining compact rectangle $(a,b) \in [1, 5/2] \times (0, 1]$, we have $t_+ \le x_0$ and $t_- \ge x_0$, so $\psi(t_+) = \psi_-(t_+) \ge 23/200$ while the $1$D cover on $[x_0, 6]$ and analytic tail $x \ge 6$ certify $\psi_+(t_-)/b \ge 1.16236 > 23/20 = 1.15$ for $b \in (0, 1/2]$ and $\psi_+(t_-)/b \ge 0.119388 > 23/200 = 0.115$ for $b \in [1/2, 1]$. Substituting into
+\[
+\Psi(t_+, t_-) = H_a \psi_-(t_+) + b\Bigl(H_b\,\frac{\psi_+(t_-)}{b} + a\,\frac{E_2(a,b)}{ab}\Bigr)
+\]
+certifies $\Psi \ge 0.001066 > 0$ across $43$ adaptive interval cells.
+\item \textbf{Region~III (Compact Core Triangle $x_0 \le t_+ \le t_- \le 6$):} Adaptive $50$-digit outward-rounded subdivision covers the entire triangle in $68{,}779$ cells: $107$ cells near $(x_0, x_0)$ satisfy $H \ge 1$ with $\Psi/(a+b) > 0$ (automatic discharge via Lemma~\ref{lem:signed_cap}), and all remaining $68{,}672$ cells satisfy $\Psi/(a+b) \ge 0.003370 > 0$, $C_{\mathrm{cross}}/(ab) \ge 0$, and $R_{2\mathrm{D}}/(ab) \ge 1.6986 \times 10^{-8} > 0$ (Figure~\ref{fig:landscape}(a)).
+\item \textbf{Region~II (Infinite Far Tail $x_0 \le t_+ \le t_-$ and $t_- \ge 6$):} As proved analytically in Appendix~\ref{app:cert}, $\phi_+''(t)/\phi_+(t) > t^2 - 3$ holds for all $t \ge \sqrt{3}$, while for all $t_- \ge 6$ we have $b = \phi_+(t_-) \le \phi_+(6) < 1.1 \times 10^{-7}$ and $1 \le N_1(w)/D(w) \le 1.000001$. Because $c = 37/50 < 1$, we split at $t_+ = 7/2$:
+  \begin{enumerate}[leftmargin=1.5em,itemsep=1pt]
+  \item \emph{Sub-case~IIa ($t_+ \ge 7/2$, $t_- \ge 6$):} Here $a \le \phi_+(7/2) < 0.009$, $b < 1.1 \times 10^{-7}$, and $N_1(w)/D(w) \le 1.005$ on $[7/2,\infty)$. Using $\phi_+''(t)/\phi_+(t) > t^2 - 3$, $|\phi_+'(t)|/\phi_+(t) \le (N_1/D)t$, and $1 - H \le 1$ in \eqref{eq:R2D_exact} gives
+  \[
+  \frac{R_{2\mathrm{D}}}{ab} \ge \alpha_1 t_+^2 + \alpha_2 t_-^2 - \beta t_+ t_- - \gamma_{\mathrm{IIa}} \ge \kappa_+ t_+^2 + \kappa_- t_-^2 - \gamma_{\mathrm{IIa}},
+  \]
+  where $\kappa_+ := \alpha_1 - \beta/2 > 0.20$ and $\kappa_- := \alpha_2 - \beta/2 > 0.20$ via $t_+ t_- \le (t_+^2 + t_-^2)/2$, certifying $R_{2\mathrm{D}}/(ab) \ge \kappa_+(7/2)^2 + \kappa_- 6^2 - \gamma_{\mathrm{IIa}} \ge 4.6390 > 0$ (formalized as \texttt{far\_tail\_diagonal\_amgm}).
+  \item \emph{Sub-case~IIb ($x_0 \le t_+ \le 7/2$, $t_- \ge 6$):} Covering $[x_0, 7/2]$ by $8$ explicit $1$D intervals $I$ (tabulated in full in Table~\ref{tab:reg2b} of Appendix~\ref{app:cert}), on each cell $I$ we obtain an upward-opening parabola $R_{2\mathrm{D}}/(ab) \ge q_2(I) t_-^2 - q_1(I) t_- - q_0(I)$ with $q_2(I) > 0.285$, derivative $12 q_2(I) - q_1(I) \ge 2.9892 > 0$, and value at $t_- = 6$ bounded below by $1.5941 > 0$, proving positivity for all $t_- \ge 6$ (\texttt{far\_tail\_quadratic\_pos}). Moreover, as shown in Appendix~\ref{app:cert}, $\Psi/b \ge H_b(36 - 3) - 2c \ge 10.468 > 0$ globally across Region~II.
+  \end{enumerate}
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig3_2d_pde_landscape.png}
+\caption{(a)~Certified $2$D coupled PDE residual $\log_{10}(R_{2\mathrm{D}}(t_+,t_-)/(ab))$ on the compact triangle $x_0 \le t_+ \le t_- \le 6$ (Region~III, $68{,}779$ cells). Inside the red-bordered corner $H \ge 1$ ($107$ cells), Lemma~\ref{lem:signed_cap} discharges rows automatically from $\Psi > 0$. (b)~Certified rectangular $m \times n$ asymptotic constants $C(\lambda)$ across $\lambda \in [1,10]$ (Theorem~\ref{thm:rect}), with inset showing the strict coupling advantage $\Delta C(\lambda) = \Theta(\lambda^{-1}/\sqrt{\ln\lambda})$.}
+\label{fig:landscape}
+\end{figure}
+
+\section{Proofs of Theorems~\ref{thm:alln}, \ref{thm:asym}, \ref{thm:rect}, and \ref{thm:dawson}}\label{sec:proofs}
+
+\subsection{Proof of Theorem~\ref{thm:alln} (\texorpdfstring{$C_{10c} \le 2.846$ for All $n \ge 1$}{C\_10c <= 2.846 for All n >= 1})}
+
+We combine three exhaustive regimes for $n \ge 1$ (Figure~\ref{fig:alln}):
+\begin{enumerate}[leftmargin=1.8em,itemsep=2pt]
+\item \textbf{Small $n$ ($1 \le n \le 8$):} For any $A \in [-1,1]^{n\times n}$ and any $x \in \{\pm 1\}^n$, $|(Ax)_i| \le \sum_{j=1}^n |a_{i,j}| \le n$, so $\disc(A) \le n$ and $D_n \le \sqrt{n} \le \sqrt{8} < 1423/500 = 2.846$ because $8 < (1423/500)^2 = 2024929/250000 = 8.099716$ (formalized in Lean as \texttt{thm1\_small\_n\_trivial\_bridge}).
+\item \textbf{Intermediate $n$ ($9 \le n \le 120$):} Applying \eqref{eq:master_disc} with $\rho_{\mathrm{all}}$ ($\rho_0 = 93/200$, $\gamma_{\mathrm{all}} = 140497/500000$, $\delta = 11/40$), we have $n\rho_0 > 1 + \delta = 51/40$ for all $n \ge 3$ (and certainly $n \ge 9$). Our zero-float verifier certifies $B(\rho_{\mathrm{all}}, 51/40) \le 2.513839$, $x_\delta \ge 2.155543$, and net additive error $E_{\mathrm{all}} := B - x_\delta\sqrt{\delta/\gamma_{\mathrm{all}}} \le 0.381410$. For each integer $9 \le n \le 120$, inverting $H(\phi(T_n), \phi(T_n)) < \rho_0 - 1/n$ certifies $D_n \le (T_n\sqrt{(n\rho_0 - 1)/\gamma_{\mathrm{all}}} + E_{\mathrm{all}})/\sqrt{n} \le 2.845523 < 2.846$, attaining its maximum at $n = 69$.
+\item \textbf{Infinite Tail ($n \ge 121$):} Partitioning $[121, \infty)$ into $12$ contiguous blocks $[n_a, n_b]$ (ending at $[1000, \infty)$), monotonicity of $T_H(y)$ and $\sqrt{y}$ gives on each block the rigorous uniform upper bound
+\[
+\sup_{n \in [n_a, n_b]} D_n \le T_H(\rho_0 - 1/n_a)\sqrt{\frac{\rho_0 - 1/n_b}{\gamma_{\mathrm{all}}}} + \frac{E_{\mathrm{all}}}{\sqrt{n_a}} \le 2.845797 < 2.846.
+\]
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{../figures/fig2_all_n_envelope.png}
+\caption{(a)~Certified all-$n$ envelope (Theorem~\ref{thm:alln}, solid teal, peaking at $D_{69} \le 2.8455 < 2.846$) and global linear envelope (Theorem~\ref{thm:asym}, dashed navy, crossing below Theorem~\ref{thm:alln} near $n \approx 600$ and dropping below the one-sided ODE numerical benchmark $2.8229$ for $n \ge 1475$). (b)~2026 record progression on Problem~10c.}
+\label{fig:alln}
+\end{figure}
+
+\subsection{Proof of Theorem~\ref{thm:asym} (\texorpdfstring{$\limsup D_n \le 2.7936$ and $\disc(A) \le 2.794\sqrt{n} + 1.11$}{limsup D\_n <= 2.7936 and disc(A) <= 2.794 sqrt(n) + 1.11})}
+
+Using $\rho_{\mathrm{asym}}$ ($\rho_0 = 71/200$, $\gamma_{\mathrm{asym}} = 124147/500000$, $\delta = 11/40$), our zero-float verifier certifies $T_H(\rho_0) \le 2.336269$, giving
+\[
+\limsup_{n \to \infty} D_n \le T_H(\rho_0)\sqrt{\frac{\rho_0}{\gamma_{\mathrm{asym}}}} \le 2.79353328 < 2.7936,
+\]
+and net additive error $E_{\mathrm{asym}} := B(\rho_{\mathrm{asym}}, 51/40) - x_\delta\sqrt{\delta/\gamma_{\mathrm{asym}}} \le 3.375673 - 2.268506 = 1.107166 < 1.11$. For the global linear bound $\disc(A) \le 2.794\sqrt{n} + 1.11$:
+\begin{itemize}[leftmargin=1.6em,itemsep=1pt]
+\item For $1 \le n \le 400$, Theorem~\ref{thm:alln} already yields $\disc(A) \le 2.846\sqrt{n} = 2.794\sqrt{n} + 0.052\sqrt{n} \le 2.794\sqrt{n} + 1.04 < 2.794\sqrt{n} + 1.11$ (formalized in Lean as \texttt{thm2\_bridge\_n\_le\_400}).
+\item For all $n \ge 401$, the quantity $s_n := \rho_0 - 1/n$ lies in $[\rho_0 - 1/401, \rho_0]$. Partitioning this interval into $30$ equal subintervals $[s_a, s_b]$ certifies $\sup_{s \in [s_a, s_b]} T_H(s)\sqrt{s/\gamma_{\mathrm{asym}}} \le T_H(s_a)\sqrt{s_b/\gamma_{\mathrm{asym}}} \le 2.793676 < 2.794$, hence $\disc(A) \le 2.794\sqrt{n} + 1.11$ for all $n \ge 401$.
+\end{itemize}
+
+\subsection{Proof of Theorem~\ref{thm:rect} (Rectangular \texorpdfstring{$m \times n$}{m x n} Scaling)}
+
+For $m = \lambda n$, the initialization condition \eqref{eq:init_cond} becomes $H(\phi(T), \phi(T)) < (\rho_0 - 1/n)/\lambda$. Sending $n \to \infty$ gives $\limsup_{n\to\infty} D_{\lambda n, n} \le T_H(\rho_0/\lambda)\sqrt{\rho_0/\gamma_{\mathrm{asym}}}$. Since $H(a,a) = 2a - c a^2 / (1 + (2r+\mu)a^2) < 2a$, for every $\lambda \ge 1$ we have $T_H(\rho_0/\lambda) < \phi^{-1}(\rho_0/(2\lambda))$, strictly improving the one-sided potential with the same barrier $\rho_{\mathrm{asym}}$ (Table~\ref{tab:rect}).
+
+To establish the exact asymptotic rate as $\lambda \to \infty$, let $a_{\mathrm{1s}} := \rho_0/(2\lambda) = \phi(T_{\mathrm{1s}})$ and $a_H := \phi(T_H)$ solve $H(a_H, a_H) = 2 a_{\mathrm{1s}}$, so $T_H < T_{\mathrm{1s}}$ and $a_H > a_{\mathrm{1s}} \to 0$. Since $H(a,a) = 2a - c a^2 + O(a^4)$ as $a \to 0^+$, inverting yields $a_H - a_{\mathrm{1s}} = \frac{c}{2} a_{\mathrm{1s}}^2 + O(a_{\mathrm{1s}}^3)$. Because $\phi_+(t) = A t e^{-t^2/2}(1 + O(t e^{-t^2/2}))$, taking logarithms of $\phi_+(T_{\mathrm{1s}}) = \rho_0/(2\lambda)$ gives $T_{\mathrm{1s}} = \sqrt{2\ln\lambda}\,(1 + o(1))$ and $T_H = \sqrt{2\ln\lambda}\,(1 + o(1))$. By the Mean Value Theorem, there exists $\xi \in (T_H, T_{\mathrm{1s}})$ such that
+\[
+T_{\mathrm{1s}} - T_H = \frac{a_H - a_{\mathrm{1s}}}{-\phi_+'(\xi)}.
+\]
+Since $-\phi_+'(\xi) = \frac{N_1(w(\xi))}{D(w(\xi))}\frac{\xi^2 - 1}{\xi}\phi_+(\xi) = (1 + o(1))\,\xi\,a_{\mathrm{1s}}$ as $\lambda \to \infty$ (with $a_{\mathrm{1s}} \le \phi_+(\xi) \le a_H = a_{\mathrm{1s}}(1 + o(1))$), we obtain rigorously
+\[
+T_{\mathrm{1s}} - T_H = \frac{\frac{c}{2} a_{\mathrm{1s}}^2 (1 + o(1))}{\sqrt{2\ln\lambda}\, a_{\mathrm{1s}}(1 + o(1))} = \left(\frac{c\,\rho_0}{4\sqrt{2}} + o(1)\right)\frac{1}{\lambda\sqrt{\ln\lambda}}.
+\]
+Multiplying by $\sqrt{\rho_0/\gamma_{\mathrm{asym}}}$ yields $\Delta C(\lambda) = \bigl(\frac{c\,\rho_0^{3/2}}{4\sqrt{2\gamma_{\mathrm{asym}}}} + o(1)\bigr)(\lambda\sqrt{\ln\lambda})^{-1}$. In Table~\ref{tab:rect}, $\Delta C(1) = 0.0396$, $\Delta C(2) = 0.0171$, $\Delta C(5) = 0.0058$, and $\Delta C(10) = 0.0027$, closely tracking this asymptotic law.
+
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\caption{Certified rectangular $m \times n$ asymptotic bounds (Theorem~\ref{thm:rect}) using barrier $\rho_{\mathrm{asym}}$, comparing our Rank-1 coupled potential against the one-sided potential on the same barrier.}
+\label{tab:rect}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Aspect ratio $\lambda = m/n$ & $1$ & $3/2$ & $2$ & $3$ & $5$ & $10$ \\
+\midrule
+Coupled $C_{\mathrm{coupled}}(\lambda)$ (upper bound) & $2.793533$ & $3.027968$ & $3.181453$ & $3.383301$ & $3.618228$ & $3.910224$ \\
+1-Sided $C_{\mathrm{1s}}(\lambda)$ (same $\phi,\rho_{\mathrm{asym}}$) & $2.833123$ & $3.052122$ & $3.198529$ & $3.393855$ & $3.624056$ & $3.912874$ \\
+Coupling gain $\Delta C(\lambda)$ & $+0.039590$ & $+0.024153$ & $+0.017075$ & $+0.010554$ & $+0.005828$ & $+0.002651$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Proof of Theorem~\ref{thm:dawson} (Exact Dawson Integral Barrier Ceiling)}\label{sec:dawson}
+
+\begin{proof}[Proof of Theorem~\ref{thm:dawson}]
+Let $\rho \in C^2([-1,1])$ be even with $\rho(0) = \rho_0 \in (0,1)$, $\rho(1) = 0$, $\rho''(u) < 0$ on $(-1,1)$, and $2\gamma/(-\rho''(u)) + \rho(u) \le 1$, which rearranges to
+\[
+-\rho''(u) \ge \frac{2\gamma}{1 - \rho(u)} \qquad \forall\, u \in [0,1).
+\]
+Since $\rho'(0) = 0$ and $\rho'' < 0$, we have $-\rho'(u) > 0$ on $(0,1)$. Multiplying both sides by $2(-\rho'(u)) > 0$ gives
+\[
+\frac{d}{du}\bigl(\rho'(u)^2\bigr) = 2\rho'(u)\rho''(u) \ge \frac{4\gamma (-\rho'(u))}{1 - \rho(u)} = 4\gamma \frac{d}{du}\ln\bigl(1 - \rho(u)\bigr).
+\]
+Integrating from $0$ to $u \in (0,1)$ with $\rho'(0) = 0$ and $\rho(0) = \rho_0$ yields
+\[
+\bigl(-\rho'(u)\bigr)^2 \ge 4\gamma \ln\frac{1 - \rho(u)}{1 - \rho_0} \implies \frac{-\rho'(u)}{\sqrt{\ln\frac{1 - \rho(u)}{1 - \rho_0}}} \ge 2\sqrt{\gamma}.
+\]
+Integrating $u$ from $0$ to $1$ and substituting $s = 1 - \rho(u) \in [1-\rho_0, 1]$ (with $ds = -\rho'(u)\,du$) gives
+\[
+2\sqrt{\gamma} \le \int_{1-\rho_0}^{1} \frac{ds}{\sqrt{\ln\frac{s}{1-\rho_0}}}.
+\]
+Now substitute $t = \sqrt{\ln\frac{s}{1-\rho_0}} \in [0, z]$, where $z := \sqrt{-\ln(1-\rho_0)} > 0$. Then $s = (1-\rho_0) e^{t^2}$, $ds = 2(1-\rho_0) t e^{t^2}\,dt$, and $1-\rho_0 = e^{-z^2}$, so
+\[
+2\sqrt{\gamma} \le \int_0^z \frac{2 e^{-z^2} t e^{t^2}}{t}\,dt = 2 e^{-z^2}\int_0^z e^{t^2}\,dt = 2 F(z).
+\]
+Squaring yields $\gamma \le F(z)^2 = F(\sqrt{-\ln(1-\rho_0)})^2 = \gamma_{\max}(\rho_0)$. Equality holds throughout for the unique extremal ODE solution solving $-\rho''(u) = 2\gamma_{\max}(\rho_0)/(1-\rho(u))$. Finally, Dawson's integral satisfies $F'(z) = 1 - 2z F(z)$, so $F$ achieves its unique global maximum on $(0,\infty)$ at $z^* \approx 0.9241388730$ where $2z^* F(z^*) = 1$, giving $\gamma^* = F(z^*)^2 \approx 0.29272885$ at $\rho_0^* = 1 - e^{-(z^*)^2} \approx 0.574285$.
+\end{proof}
+
+\section{Open Problems}\label{sec:open}
+
+Our results immediately suggest three concrete frontier questions:
+
+\begin{openproblem}[Closing the $2.7935 \to 2.7782$ Rational-Coupling Gap]
+Can a higher-order rational or Pad\'e-$2$D coupling $H(a,b)$ (or an explicit bivariate rational approximant to the exact $1{+}1$D continuum PDE solution) certify $\limsup_{n\to\infty} D_n \le 2.780$ and $C_{10c} \le 2.82$?
+\end{openproblem}
+
+\begin{openproblem}[Multi-Row / Matrix-Potential Coupling]
+Rank-1 Collinearity Collapse couples pairs of antipodal rows $\{+a_i, -a_i\}$. For matrices with correlated rows (or general $m \times n$ matrices), can higher-rank symmetric coupled potentials $H(\phi_1, \dots, \phi_k)$ push the continuum PDE barrier below $2.7782$?
+\end{openproblem}
+
+\begin{openproblem}[Full Kernel-Level Transcendental Certification in Lean~4]
+Extending our standalone \texttt{C10cCoupledSpencer.lean} formalization to replay the $4{,}525$ $1$D and $68{,}779$ $2$D interval cells via verified rational Taylor models for $\exp(-x^2/2)$ inside Lean~4 would eliminate Layer~2 from the trust boundary entirely.
+\end{openproblem}
+
+\section*{Reproducibility and Code Availability}
+
+All source code, exact rational certificates, $300$-DPI figure scripts, adversarial \texttt{pytest} suite ($14/14$ passing with \texttt{-W error}), and the standalone Lean~4.36.0 formalization (\texttt{C10cCoupledSpencer.lean} and \texttt{AuditAxioms.lean}) are publicly archived under the MIT license at:
+\[
+\text{\url{https://github.com/lluiseriksson/spencer-c10c-coupled-pde}}
+\]
+
+\appendix
+\section{Analytic Tail Bounds, Region~IIb Parabolas, and Lean~4 Audit Map}\label{app:cert}
+
+\subsection{Pure Analytic Proof of \texorpdfstring{$\phi_+''(x)/\phi_+(x) > x^2 - 3$}{phi''/phi > x\^{}2 - 3} and Tail Enclosure for \texorpdfstring{$x \ge 6$}{x >= 6}}
+
+Because every denominator coefficient $d_k$ of $D(w) = 1 - \sum_{k \in \{1,2,4,9,16\}} d_k w^k$ is strictly positive, for every $w \in (0, w(x_0)]$ with $D(w) > 0$ we have $-D'(w) > 0$ and $-D''(w) > 0$. Consequently:
+\begin{align*}
+N_1(w) &= D(w) + w\bigl(-D'(w)\bigr) > D(w) > 0,\\
+N_2(w) &= w D(w)\bigl(-D''(w)\bigr) + 2\bigl(-D'(w)\bigr) N_1(w) > 0.
+\end{align*}
+Direct differentiation of $\phi_+(x) = w(x)/D(w(x))$ with $w' = w(1 - x^2)/x$ and $w'' = w(x^2 - 3)$ gives
+\[
+\frac{\phi_+''(x)}{\phi_+(x)} = \frac{N_1(w)}{D(w)}(x^2 - 3) + \frac{N_2(w)}{D(w)^2}\frac{(x^2 - 1)^2}{x^2}\,w(x).
+\]
+Since $N_1(w)/D(w) > 1$ and the second term is strictly positive for all $x > 1$, it follows immediately that $\phi_+''(x)/\phi_+(x) > x^2 - 3$ for every $x \ge \sqrt{3}$ (and in particular for all $x \ge 6$).
+
+For $x \ge 6$, monotonicity of $w(x) = (91/80) x e^{-x^2/2}$ gives $0 < w(x) \le w(6) = (273/40)e^{-18} < 1.04 \times 10^{-7}$. Evaluating the monotonic polynomial enclosures on $w \in [0, 1.04 \times 10^{-7}]$ yields $D(w) \ge 0.99999995$, $1 \le N_1(w)/D(w) \le 1.00000006 < 1.000001$, $\phi_+(x) \le \phi_+(6) < 1.1 \times 10^{-7}$, and $P_{1\mathrm{D}}(x, w) = K_4(w) x^4 + K_2(w) x^2 + K_0(w) \ge 46.5597 > 0$ (since $K_4(w) > 0.0399$ and $K_4(w)\cdot 36 + K_2(w) > 0$).
+
+Similarly, in Region~II ($t_+ \ge x_0 \implies a \le 1$ and $t_- \ge 6$), we have $H_a \psi(t_+) > 0$, $\psi_+(t_-)/b = (N_1/D)(t_-^2 - 1) - 2 > t_-^2 - 3 \ge 33$, and $a(1 - r(a^2+b^2) - \mu\,ab)/Q^2 \le 1$, so
+\[
+\frac{\Psi(t_+,t_-)}{b} = \frac{H_a\psi(t_+)}{b} + H_b\frac{\psi_+(t_-)}{b} + a\frac{E_2(a,b)}{ab} \ge H_b(36 - 3) - 2c.
+\]
+Since $a \le 1$ implies $a(1 + r(a^2 - b^2))/Q^2 \le 1/(1 + r)$ (via $a(1 + r a^2)/(1 + r a^2)^2 = a/(1 + r a^2) \le 1/(1 + r)$ on $[0,1]$ because $r = 4/25 < 1$), we have $H_b \ge 1 - c/(1 + r) = 21/58 \approx 0.36207$, giving $\Psi/b \ge 33(21/58) - 37/25 = 10.46827\ldots > 10$.
+
+Finally, the $12$ contiguous tail blocks certifying Theorem~\ref{thm:alln} for $n \ge 121$ are $[121,130]$, $[130,140]$, $[140,152]$, $[152,166]$, $[166,185]$, $[185,210]$, $[210,245]$, $[245,300]$, $[300,400]$, $[400,600]$, $[600,1000]$, and $[1000,\infty)$, with maximum certified block bound $2.845797 < 2.846$.
+
+\subsection{Explicit 8-Cell Parabola Table for Region~IIb (\texorpdfstring{$x_0 \le t_+ \le 7/2,\; t_- \ge 6$}{x0 <= t+ <= 7/2, t- >= 6})}
+
+On each cell $I = [u_0, u_1]$ partitioning $[x_0, 7/2]$, outward-rounded evaluation of \eqref{eq:R2D_exact} over $b \in [0, 1.1 \times 10^{-7}]$ yields $R_{2\mathrm{D}}(t_+, t_-)/(ab) \ge q_2 t_-^2 - q_1 t_- - q_0$ for all $t_+ \in I$ and $t_- \ge 6$. Table~\ref{tab:reg2b} lists all $8$ certified cells, each directly verifiable via $q_2 > 0$, $12 q_2 - q_1 > 0$, and $36 q_2 - 6 q_1 - q_0 > 0$.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{5.5pt}
+\caption{Complete 8-cell upward-parabola certificate for Region~IIb ($x_0 \le t_+ \le 7/2$, $t_- \ge 6$). Every cell satisfies $q_2 > 0$, derivative $12 q_2 - q_1 \ge 2.9892 > 0$, and value $36 q_2 - 6 q_1 - q_0 \ge 1.5941 > 0$ at $t_- = 6$.}
+\label{tab:reg2b}
+\begin{tabular}{@{}cccccc@{}}
+\toprule
+Cell $[u_0, u_1]$ & $q_2$ & $q_1$ & $q_0$ & $\text{val}(6)$ & $\text{deriv}(6)$ \\
+\midrule
+$[1.399109,\, 1.530415]$ & $0.28572$ & $0.43937$ & $+2.69893$ & $4.9507$ & $2.9892$ \\
+$[1.530415,\, 1.661720]$ & $0.40199$ & $0.85240$ & $+2.84723$ & $6.5100$ & $3.9715$ \\
+$[1.661720,\, 1.924332]$ & $0.48367$ & $2.02449$ & $+3.67103$ & $1.5941$ & $3.7795$ \\
+$[1.924332,\, 2.186943]$ & $0.67176$ & $2.71253$ & $+3.07388$ & $4.8341$ & $5.3485$ \\
+$[2.186943,\, 2.449555]$ & $0.80236$ & $3.29489$ & $+2.23928$ & $6.8762$ & $6.3334$ \\
+$[2.449555,\, 2.712166]$ & $0.88723$ & $3.80664$ & $+1.20336$ & $7.8973$ & $6.8402$ \\
+$[2.712166,\, 2.974777]$ & $0.93922$ & $4.27535$ & $-0.02306$ & $8.1830$ & $6.9953$ \\
+$[2.974777,\, 3.500000]$ & $0.96914$ & $5.66286$ & $-1.33054$ & $2.2424$ & $5.9668$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Lean~4.36.0 Audited Theorem Inventory (\texorpdfstring{\texttt{C10cCoupledSpencer.lean}}{C10cCoupledSpencer.lean})}
+
+Table~\ref{tab:lean_map} summarizes all $28$ formally verified theorems checked by \texttt{lean -DwarningAsError=true} and \texttt{AuditAxioms.lean} (zero \texttt{sorryAx}, zero \texttt{Lean.ofReduceBool}, standard Lean~4 axioms only).
+
+\begin{table}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Summary of the $28$ audited theorems in \texttt{lean/C10cCoupledSpencer.lean} (standalone \texttt{Init}-only Lean~4.36.0).}
+\label{tab:lean_map}
+\begin{tabular}{@{}lp{7.4cm}ll@{}}
+\toprule
+Group (Count) & Lean Theorem Names & Paper Role & Axioms \\
+\midrule
+Barriers (8) & \texttt{rho\_\{asym,all\}\_\{quot,negd2,diff\}\_pos}, \texttt{rho\_\{asym,all\}\_barrier\_ineq} & Sec.~3.3 & Std \\
+Coupling $H$ (8) & \texttt{coupling\_Q\_pos}, \texttt{coupling\_gt\_\{left,right\}}, \texttt{coupling\_Ha\_ge\_margin}, \texttt{coupling\_auto\_\allowbreak discharge\_ge\_one}, \texttt{coupling\_stopping\_\allowbreak margin\_extract}, \texttt{coupling\_euler\_identity}, \texttt{master\_coupling\_params\_valid} & Prop.~\ref{prop:H_props} & Std / None \\
+Minimizer (4) & \texttt{scalar\_capped\_trace\_signed}, \texttt{collinearity\_\allowbreak collapse\_identity}, \texttt{minimizer\_boundary\_\allowbreak contradiction}, \texttt{potential\_s\_derivative\_identity} & Sec.~\ref{sec:framework} & \texttt{propext} / None \\
+PDE \& Tail (5) & \texttt{phi\_zero\_cancellation\_cleared}, \texttt{coupled\_2d\_\allowbreak zero\_cancellation}, \texttt{cubic\_gluing\_psi\_pos}, \texttt{far\_tail\_quadratic\_pos}, \texttt{far\_tail\_diagonal\_amgm} & Secs.~3--4 & \texttt{propext} / None \\
+Bridges (3) & \texttt{karamata\_two\_point\_push}, \texttt{thm1\_small\_n\_\allowbreak trivial\_bridge}, \texttt{thm2\_bridge\_n\_le\_400} & Secs.~2, 5 & Std \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+
+\bibitem{Spencer1985}
+J.~Spencer,
+\emph{Six standard deviations suffice},
+Trans.\ Amer.\ Math.\ Soc.\ \textbf{289} (1985), no.~2, 679--706.
+
+\bibitem{Bansal2010}
+N.~Bansal,
+\emph{Constructive algorithms for discrepancy minimization},
+Proc.\ 51st IEEE FOCS (2010), 3--10.
+
+\bibitem{LovettMeka2015}
+S.~Lovett and R.~Meka,
+\emph{Constructive discrepancy minimization by walking on the edges},
+SIAM J.\ Comput.\ \textbf{44} (2015), no.~5, 1573--1582.
+
+\bibitem{Rothvoss2017}
+T.~Rothvoss,
+\emph{Constructive discrepancy minimization for convex sets},
+SIAM J.\ Comput.\ \textbf{46} (2017), no.~1, 224--234.
+
+\bibitem{Belshaw2013}
+A.~W.~Belshaw,
+\emph{Strong Normality, Modular Normality, and Flat Polynomials: Applications of Probability in Number Theory and Analysis},
+Ph.D.\ thesis, Simon Fraser University (2013).
+
+\bibitem{PesentiVladu2022}
+L.~Pesenti and A.~Vladu,
+\emph{Discrepancy Minimization via Regularization},
+arXiv:2211.05509v2 (updated April 2026).
+
+\bibitem{TaoOpt}
+T.~Tao et al.,
+\emph{Optimization Problems Repository (Problem~10c: Spencer's Discrepancy Constant)},
+GitHub repository \texttt{teorth/optimizationproblems}, accessed December 2026.
+
+\bibitem{ReisSong2026}
+V.~Reis and Z.~Song,
+\emph{Three Standard Deviations Suffice While One Does Not},
+arXiv:2609.34471 (28 September 2026).
+
+\bibitem{Iqbal2026}
+R.~Iqbal,
+\emph{Spencer discrepancy upper bounds $C_{10c} \le 2.899$ (for all $n \ge 1$) and $\disc(A) \le 2.8297\sqrt{n} + 1.21$ via degree-$8$ concave coordinate barriers, rational-Gaussian row potential, stopping-margin minimization, and Karamata exact convex rounding},
+contributed to \texttt{teorth/optimizationproblems} Problem~10c, pinned at \texttt{abdulrahimiqbal/rsi-library} (\texttt{examples/spencer\_c10c} @ \texttt{a6c6314}, 8 December 2026).
+
+\end{thebibliography}
+
+\end{document}

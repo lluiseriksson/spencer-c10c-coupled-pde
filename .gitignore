@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+lean/*.olean
+lean/axioms.log
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+results/opus_blind_review*.json

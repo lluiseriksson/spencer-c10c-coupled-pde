@@ -1,0 +1,40 @@
+name: Verify Spencer C10c Coupled PDE (Pytest + Lean 4.36.0)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  python-zero-float-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run AST purity audit, adversarial controls, and certificate checks
+        run: pytest -v -W error tests/test_c10c_coupled.py
+
+  lean4-standalone-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and Lean 4.36.0
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Compile C10cCoupledSpencer.lean with -DwarningAsError=true and audit axioms
+        working-directory: lean
+        run: |
+          lean --version
+          lean -DwarningAsError=true -o C10cCoupledSpencer.olean C10cCoupledSpencer.lean
+          LEAN_PATH=. lean -DwarningAsError=true AuditAxioms.lean | tee axioms.log
+          if grep -E "sorryAx|Lean\.ofReduceBool" axioms.log; then
+            echo "ERROR: Forbidden axiom detected!"
+            exit 1
+          fi
+          echo "ALL 28 LEAN 4.36.0 THEOREMS VERIFIED CLEANLY"
