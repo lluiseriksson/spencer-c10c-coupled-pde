@@ -37,14 +37,15 @@ lean -DwarningAsError=true -o C10cCoupledSpencer.olean C10cCoupledSpencer.lean
 LEAN_PATH=. lean -DwarningAsError=true AuditAxioms.lean
 ```
 
-### Layer 2 — Zero-Float 50-Digit Outward-Rounded Interval Verifier (`src/` & `tests/`)
-- `src/verify_c10c_coupled.py` uses **exclusively the Python standard library** (`decimal`, `fractions`, `math`, `json`), AST-verified to contain zero float literals and zero `float()` calls.
-- Certifies the 1D cover (4,525 cells + analytic tail $x \ge 6$), Region I (43 cells + analytic), Region II (analytic + 8 local upward parabolas), Region III (68,779 cells), and all numerical inversions in Theorems 1–3 (`results/c10c_certificate.json`).
+### Layer 2 — Dual Independent Directed-Rounding Interval Verifiers (`src/` & `tests/`)
+- `src/verify_c10c_coupled.py` uses **exclusively the Python standard library** (`decimal`, `fractions`, `math`, `json`), AST-verified to contain zero float literals and zero `float()` calls, in 50-digit outward-rounded arithmetic.
+- `src/replicate_mpmath_iv.py` is a **completely independent second-tool replicator** built on `mpmath.iv` (40-digit directed-rounding interval arithmetic, zero shared code and zero dependency on Python's `decimal` module) that independently re-certifies the 1D cover, Regions I–III, and Theorems 1–3 (`results/c10c_mpmath_replication.json`).
 - `tests/test_c10c_coupled.py` runs 14 adversarial checks (AST purity audit, 8 negative controls, Karamata stress test, and full certificate verification).
 
 ```bash
 pytest -v -W error tests/test_c10c_coupled.py
 python3 src/verify_c10c_coupled.py
+python3 src/replicate_mpmath_iv.py
 ```
 
 ## Repository Structure

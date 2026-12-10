@@ -14,10 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install pytest
-        run: pip install pytest
+      - name: Install pytest and mpmath
+        run: pip install pytest mpmath
       - name: Run AST purity audit, adversarial controls, and certificate checks
         run: pytest -v -W error tests/test_c10c_coupled.py
+      - name: Run independent mpmath.iv directed-rounding interval replicator
+        run: python3 src/replicate_mpmath_iv.py
 
   lean4-standalone-audit:
     runs-on: ubuntu-latest
